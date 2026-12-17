@@ -19,6 +19,6 @@ iPhone 上用 Safari 打开后，点「分享 → 添加到主屏幕」，就能
 
 ## 文件
 
-- ：游戏首页
-- ：无尽连连看
-- ：无尽扫雷
+- `index.html`：游戏首页
+- `lianliankan.html`：无尽连连看
+- `minesweeper.html`：无尽扫雷
