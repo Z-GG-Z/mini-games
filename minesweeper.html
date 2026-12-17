@@ -1,0 +1,1705 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="无尽扫雷">
+<meta name="theme-color" content="#070a12">
+<title>无尽扫雷 · 地狱模式</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #070a12;
+    --surface: rgba(255, 255, 255, .055);
+    --stroke: rgba(255, 255, 255, .085);
+    --text: #f3f5fb;
+    --muted: #8a95ad;
+    --amber: #ffb454;
+    --amber2: #ff8a3d;
+    --mint: #5eead4;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background:
+      radial-gradient(900px 520px at 50% -12%, rgba(255, 180, 84, .17), transparent 62%),
+      radial-gradient(760px 520px at 100% 105%, rgba(94, 234, 212, .08), transparent 62%),
+      linear-gradient(180deg, #0a0f1c, #06080f 72%);
+  }
+  #app {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    max-width: 760px;
+    margin: 0 auto;
+    gap: 8px;
+    padding:
+      calc(8px + env(safe-area-inset-top))
+      calc(10px + env(safe-area-inset-right))
+      calc(8px + env(safe-area-inset-bottom))
+      calc(10px + env(safe-area-inset-left));
+  }
+  .top {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .brand { display: flex; align-items: baseline; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; }
+  .brand strong { font-size: 18px; letter-spacing: .01em; overflow: hidden; text-overflow: ellipsis; }
+  .brand span {
+    font-size: 11px; color: var(--amber); font-weight: 700; letter-spacing: .12em;
+  }
+  .hud { display: flex; flex: 0 0 auto; gap: 6px; }
+  .stat {
+    min-width: 52px;
+    padding: 4px 8px;
+    border-radius: 10px;
+    background: var(--surface);
+    border: 1px solid var(--stroke);
+    text-align: center;
+    line-height: 1.15;
+  }
+  .stat b {
+    display: block;
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: .01em;
+    white-space: nowrap;
+  }
+  .stat i { display: block; font-style: normal; font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .timebox {
+    flex: 0 0 auto;
+    padding: 7px 10px 9px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--stroke);
+  }
+  .timerow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  #timeText {
+    font: 700 19px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: .01em;
+  }
+  .remain { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .remain b { color: var(--text); font-variant-numeric: tabular-nums; }
+  .track { height: 7px; border-radius: 99px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+  #timeFill {
+    height: 100%;
+    width: 100%;
+    transform-origin: left center;
+    border-radius: 99px;
+    background: linear-gradient(90deg, var(--amber2), var(--amber));
+  }
+  .timebox.urgent #timeFill { background: linear-gradient(90deg, #ff4757, #ff8b94); }
+  .timebox.urgent #timeText { color: #ffa2aa; }
+  .timebox.urgent #timeFill { animation: pulseBar .7s ease-in-out infinite alternate; }
+  .timebox.unlimited #timeFill { background: linear-gradient(90deg, #35c28f, var(--mint)); }
+  .timebox.unlimited #timeText { color: var(--mint); }
+  @keyframes pulseBar { from { opacity: .55; } to { opacity: 1; } }
+
+  .limit-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    min-height: 32px;
+    padding: 2px;
+    color: var(--muted);
+    font-size: 11.5px;
+    line-height: 1;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  .limit-control input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .switch-track {
+    position: relative;
+    width: 38px;
+    height: 22px;
+    flex: 0 0 auto;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, .16);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, .35);
+    transition: background .18s ease;
+  }
+  .switch-knob {
+    position: absolute;
+    left: 2px;
+    top: 2px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .4);
+    transition: transform .18s ease;
+  }
+  .limit-control input:checked + .switch-track {
+    background: linear-gradient(135deg, var(--amber), var(--amber2));
+  }
+  .limit-control input:checked + .switch-track .switch-knob {
+    transform: translateX(16px);
+  }
+  .limit-control input:focus-visible + .switch-track {
+    outline: 2px solid var(--amber);
+    outline-offset: 2px;
+  }
+  .switch-label {
+    display: inline-block;
+    min-width: 3.3em;
+    text-align: left;
+    font-size: 11.5px;
+    color: var(--text);
+  }
+
+  .board-wrap {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #board {
+    --cell: 32px;
+    position: relative;
+    display: grid;
+    border-radius: 14px;
+    overflow: hidden;
+    background: rgba(12, 18, 32, .86);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, .055),
+      0 18px 45px rgba(0, 0, 0, .42);
+  }
+  .cell {
+    width: var(--cell);
+    height: var(--cell);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .ms-cell {
+    -webkit-appearance: none;
+    appearance: none;
+    position: relative;
+    width: calc(var(--cell) - 2px);
+    height: calc(var(--cell) - 2px);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: calc(var(--cell) * .18);
+    background: linear-gradient(160deg, #3b4d70, #232e47);
+    color: var(--text);
+    font-family: inherit;
+    font-size: calc(var(--cell) * .64);
+    font-weight: 800;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow:
+      0 calc(var(--cell) * .04) 0 rgba(0, 0, 0, .38),
+      inset 0 1px 0 rgba(255, 255, 255, .14);
+    transition: transform .07s ease, background .12s ease;
+    touch-action: manipulation;
+  }
+  .ms-cell:active { transform: scale(.95); }
+  .ms-cell .glyph { display: block; line-height: 1; pointer-events: none; }
+  .ms-cell.open {
+    background: rgba(255, 255, 255, .035);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .04);
+    cursor: default;
+    font-size: calc(var(--cell) * .68);
+  }
+  .ms-cell.open:active { transform: none; }
+  .ms-cell.flag { background: linear-gradient(160deg, #4c3a2a, #2f261c); font-size: calc(var(--cell) * .68); }
+  .ms-cell.mine { background: rgba(255, 93, 108, .18); font-size: calc(var(--cell) * .72); }
+  .ms-cell.boom {
+    background: radial-gradient(circle at 50% 50%, #fff0a8, #ff7457 45%, #8e1f2b);
+    color: #fff;
+    font-size: calc(var(--cell) * .72);
+    animation: boomCell .5s ease;
+  }
+  .ms-cell.wrong-flag { background: rgba(255, 93, 108, .13); color: #ff8b94; font-size: calc(var(--cell) * .66); }
+  .ms-cell.hint {
+    z-index: 2;
+    animation: hintPulse .45s ease-in-out infinite alternate;
+    box-shadow:
+      0 0 0 2px var(--mint),
+      0 0 18px rgba(94, 234, 212, .65),
+      inset 0 0 0 1px rgba(255, 255, 255, .1);
+  }
+  @keyframes hintPulse { from { transform: scale(1); } to { transform: scale(1.06); } }
+  @keyframes boomCell {
+    0% { transform: scale(1.05); }
+    40% { transform: scale(1.28); }
+    100% { transform: scale(1); }
+  }
+  .ms-cell.n1 { color: #75b7ff; }
+  .ms-cell.n2 { color: #5ee08f; }
+  .ms-cell.n3 { color: #ff7b85; }
+  .ms-cell.n4 { color: #c79cff; }
+  .ms-cell.n5 { color: #ffbe6b; }
+  .ms-cell.n6 { color: #5eead4; }
+  .ms-cell.n7 { color: #f3f5fb; }
+  .ms-cell.n8 { color: #9aa7bd; }
+  .haptic-hit {
+    position: absolute;
+    inset: 0;
+    display: block;
+    margin: 0;
+    padding: 0;
+    border-radius: inherit;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .haptic-hit input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    visibility: hidden;
+  }
+  .ms-cell.open .haptic-hit { pointer-events: none; }
+  .board-wrap.shake #board { animation: boardShake .35s ease; }
+  @keyframes boardShake {
+    0%, 100% { transform: translate(0, 0); }
+    20% { transform: translate(-2px, 1px); }
+    40% { transform: translate(2px, -1px); }
+    60% { transform: translate(-1px, 1px); }
+    80% { transform: translate(1px, -1px); }
+  }
+  .score-pop {
+    position: absolute;
+    z-index: 4;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    font-weight: 800;
+    font-size: 14px;
+    color: var(--amber);
+    text-shadow: 0 1px 6px rgba(0, 0, 0, .8);
+    white-space: nowrap;
+    animation: floatUp .75s ease-out forwards;
+  }
+  @keyframes floatUp {
+    0% { opacity: 0; transform: translate(-50%, -30%) scale(.85); }
+    20% { opacity: 1; }
+    100% { opacity: 0; transform: translate(-50%, -160%) scale(1.05); }
+  }
+  .foot { flex: 0 0 auto; display: flex; gap: 8px; }
+  .foot button {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1;
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border-radius: 14px;
+    border: 1px solid var(--stroke);
+    background: var(--surface);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform .08s ease, background .12s ease;
+    touch-action: manipulation;
+  }
+  .foot button:active { transform: scale(.975); background: rgba(255, 255, 255, .1); }
+  .foot button:disabled { opacity: .32; }
+  .foot button.active {
+    background: rgba(255, 180, 84, .16);
+    border-color: rgba(255, 180, 84, .6);
+    color: var(--amber);
+    box-shadow: inset 0 0 0 1px rgba(255, 180, 84, .16);
+  }
+  #soundBtn { flex: 0 0 50px; font-size: 17px; padding: 0; }
+  #soundBtn.off { color: var(--muted); }
+  #pauseBtn { flex: 0 0 68px; font-size: 14px; }
+  .count {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--amber);
+    background: rgba(255, 180, 84, .12);
+    border-radius: 99px;
+    padding: 1px 6px;
+    font-variant-numeric: tabular-nums;
+  }
+  #toast {
+    position: absolute;
+    left: 50%;
+    bottom: calc(84px + env(safe-area-inset-bottom));
+    transform: translate(-50%, 8px);
+    z-index: 10;
+    padding: 9px 14px;
+    border-radius: 99px;
+    background: rgba(18, 25, 40, .96);
+    border: 1px solid rgba(255, 255, 255, .1);
+    color: var(--text);
+    font-size: 12.5px;
+    white-space: nowrap;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .45);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .18s ease, transform .18s ease;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding:
+      calc(20px + env(safe-area-inset-top))
+      calc(16px + env(safe-area-inset-right))
+      calc(20px + env(safe-area-inset-bottom))
+      calc(16px + env(safe-area-inset-left));
+    background: rgba(5, 8, 15, .72);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
+  .overlay.show { display: flex; }
+  .panel {
+    width: min(400px, 100%);
+    max-height: 100%;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 24px 20px;
+    border-radius: 24px;
+    background: linear-gradient(180deg, rgba(24, 32, 50, .985), rgba(13, 18, 30, .985));
+    border: 1px solid rgba(255, 255, 255, .09);
+    box-shadow: 0 30px 80px rgba(0, 0, 0, .6);
+    text-align: center;
+  }
+  .panel::-webkit-scrollbar { display: none; }
+  .kicker {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .18em;
+    color: var(--amber);
+  }
+  .panel h1 { margin: 10px 0 8px; font-size: 34px; line-height: 1.12; letter-spacing: .01em; }
+  .panel h1 span { color: var(--amber); }
+  .panel h2 { margin: 8px 0 6px; font-size: 24px; line-height: 1.3; }
+  .panel p { margin: 8px 0; font-size: 14px; line-height: 1.65; color: var(--muted); }
+  .lead { color: var(--text); opacity: .86; }
+  .feats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin: 16px 0 18px;
+    text-align: left;
+  }
+  .feat {
+    padding: 10px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, .04);
+    border: 1px solid rgba(255, 255, 255, .06);
+  }
+  .feat b { display: block; font-size: 14px; margin-bottom: 3px; }
+  .feat span { display: block; font-size: 12px; line-height: 1.45; color: var(--muted); }
+  .mode-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 0 2px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, .04);
+    border: 1px solid rgba(255, 255, 255, .06);
+    text-align: left;
+  }
+  .mode-copy b { display: block; font-size: 13.5px; }
+  .mode-copy span { display: block; margin-top: 3px; font-size: 11.5px; line-height: 1.4; color: var(--muted); }
+  .primary, .ghost {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    width: 100%;
+    font-family: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .primary {
+    min-height: 52px;
+    margin-top: 14px;
+    padding: 14px;
+    border: 0;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #ffc061, #ff8f3c);
+    color: #1b1206;
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: .01em;
+    box-shadow: 0 10px 26px rgba(255, 143, 60, .22);
+  }
+  .ghost {
+    min-height: 48px;
+    margin-top: 10px;
+    padding: 12px;
+    border-radius: 14px;
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, .1);
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .primary:active, .ghost:active { transform: scale(.985); }
+  .record { margin-top: 14px !important; font-size: 12.5px !important; color: var(--muted); }
+  .result { display: flex; gap: 8px; margin: 16px 0 12px; }
+  .result > div {
+    flex: 1;
+    padding: 10px 6px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, .04);
+    border: 1px solid rgba(255, 255, 255, .06);
+  }
+  .result b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .result span { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }
+  .next { font-size: 13px !important; margin-top: 4px !important; }
+  .bigscore {
+    margin: 6px 0 2px;
+    font-size: 46px;
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .bigscore span {
+    display: block;
+    margin-top: 4px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .16em;
+    color: var(--muted);
+  }
+  .badge {
+    display: inline-block;
+    margin-top: 10px;
+    padding: 4px 10px;
+    border-radius: 99px;
+    background: rgba(255, 180, 84, .15);
+    color: var(--amber);
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .panel .note { margin-top: 14px; font-size: 12.5px; }
+  @media (max-width: 370px) {
+    .brand span { display: none; }
+    .stat { min-width: 46px; padding: 4px 5px; }
+    .foot button { font-size: 14px; }
+    #soundBtn { flex-basis: 46px; }
+    #pauseBtn { flex-basis: 64px; }
+    .panel h1 { font-size: 30px; }
+    .panel { padding: 20px 16px; }
+    .feats { grid-template-columns: 1fr; }
+  }
+  @media (max-height: 700px) {
+    .feats { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .001ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <div class="brand"><strong>无尽扫雷</strong><span>地狱模式</span></div>
+    <div class="hud">
+      <div class="stat"><b id="hudLevel">1</b><i>关卡</i></div>
+      <div class="stat"><b id="hudScore">0</b><i>分数</i></div>
+      <div class="stat"><b id="hudMines">0</b><i>剩余雷</i></div>
+    </div>
+  </header>
+
+  <div class="timebox" id="timeBox">
+    <div class="timerow">
+      <span id="timeText">00:00</span>
+      <label class="limit-control" aria-label="限时模式">
+        <input type="checkbox" id="timeLimitToggle">
+        <span class="switch-track"><span class="switch-knob"></span></span>
+        <span class="switch-label" id="timeLimitLabel">限时</span>
+      </label>
+      <span class="remain">待挖 <b id="hudSafe">0</b></span>
+    </div>
+    <div class="track"><div id="timeFill"></div></div>
+  </div>
+
+  <main class="board-wrap" id="boardWrap">
+    <div id="board"></div>
+  </main>
+
+  <footer class="foot">
+    <button id="flagBtn" type="button" aria-pressed="false">插旗</button>
+    <button id="hintBtn" type="button">提示 <span class="count" id="hintCount">0</span></button>
+    <button id="soundBtn" type="button" aria-label="关闭音效">🔊</button>
+    <button id="pauseBtn" type="button">暂停</button>
+  </footer>
+
+  <div id="toast"></div>
+  <div class="overlay" id="overlay"><div class="panel" id="panel"></div></div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const BEST_KEY = 'endless_minesweeper_best_v1';
+  const SETTINGS_KEY = 'endless_minesweeper_settings_v1';
+  const HINTS_PER_LEVEL = 3;
+  const LONG_PRESS_MS = 500;
+  const CAN_VIBRATE = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+  const CAN_USE_SWITCH = typeof HTMLInputElement !== 'undefined' && 'switch' in HTMLInputElement.prototype;
+  const USE_HAPTIC_SWITCH = !CAN_VIBRATE && CAN_USE_SWITCH && (navigator.maxTouchPoints || 0) > 0;
+
+  const $ = (id) => document.getElementById(id);
+  const els = {
+    board: $('board'),
+    wrap: $('boardWrap'),
+    level: $('hudLevel'),
+    score: $('hudScore'),
+    mines: $('hudMines'),
+    safe: $('hudSafe'),
+    timeBox: $('timeBox'),
+    timeText: $('timeText'),
+    timeFill: $('timeFill'),
+    timeLimitToggle: $('timeLimitToggle'),
+    timeLimitLabel: $('timeLimitLabel'),
+    flagBtn: $('flagBtn'),
+    hintBtn: $('hintBtn'),
+    hintCount: $('hintCount'),
+    soundBtn: $('soundBtn'),
+    pauseBtn: $('pauseBtn'),
+    toast: $('toast'),
+    overlay: $('overlay'),
+    panel: $('panel')
+  };
+
+  const S = {
+    state: 'idle',
+    level: 1,
+    score: 0,
+    levelStartScore: 0,
+    rows: 0,
+    cols: 0,
+    cells: [],
+    mineCount: 0,
+    flags: 0,
+    minesPlaced: false,
+    safeLeft: 0,
+    flagMode: false,
+    hints: 0,
+    clockStarted: false,
+    totalMs: 0,
+    remainMs: 0,
+    endAt: 0,
+    timerId: 0,
+    cell: 32,
+    runId: 0,
+    best: { score: 0, level: 0 },
+    hitNewRecord: false,
+    timeLimit: true,
+    soundOn: true,
+    longPressFired: false,
+    longPressTimerId: 0,
+    overlayTimerId: 0,
+    hintTimerId: 0,
+    toastTimerId: 0,
+    overReason: null
+  };
+
+  const audio = { ctx: null, noise: null, unlocked: false };
+
+  // ---------- 基础工具 ----------
+
+  function rand(n) { return Math.floor(Math.random() * n); }
+
+  function shuffleArr(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = rand(i + 1);
+      const t = arr[i];
+      arr[i] = arr[j];
+      arr[j] = t;
+    }
+    return arr;
+  }
+
+  function formatScore(n) {
+    return String(Math.max(0, Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+
+  function formatClock(ms) {
+    const total = Math.max(0, Math.ceil(ms / 1000));
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  }
+
+  function loadBest() {
+    try {
+      const raw = localStorage.getItem(BEST_KEY);
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      S.best.score = Math.max(0, Number(data && data.score) || 0);
+      S.best.level = Math.max(0, Number(data && data.level) || 0);
+    } catch (e) { /* file:// 或隐私模式可能不可用 */ }
+  }
+
+  function saveBest() {
+    try {
+      localStorage.setItem(BEST_KEY, JSON.stringify({ score: S.best.score, level: S.best.level }));
+    } catch (e) { /* 忽略 */ }
+  }
+
+  function loadSettings() {
+    try {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      if (typeof data.timeLimit === 'boolean') S.timeLimit = data.timeLimit;
+      if (typeof data.soundOn === 'boolean') S.soundOn = data.soundOn;
+    } catch (e) { /* 忽略 */ }
+  }
+
+  function saveSettings() {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify({ timeLimit: S.timeLimit, soundOn: S.soundOn }));
+    } catch (e) { /* 忽略 */ }
+  }
+
+  function levelConfig(level) {
+    const cols = Math.min(10, 8 + Math.floor((level - 1) / 4));
+    const rows = Math.min(12, 8 + Math.floor((level - 1) / 2));
+    const tiles = rows * cols;
+    const density = Math.min(0.26, 0.16 + (level - 1) * 0.007);
+    const mines = Math.max(10, Math.min(tiles - 9, Math.round(tiles * density)));
+    const safe = tiles - mines;
+    const factor = Math.max(0.6, 1.05 - (level - 1) * 0.025);
+    const seconds = Math.round(safe * 1.9 * factor);
+    return { rows, cols, tiles, mines, safe, density, factor, seconds };
+  }
+
+  // ---------- 音效与震动 ----------
+
+  function getAudio() {
+    if (!S.soundOn) return null;
+    if (!audio.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      try { audio.ctx = new AC(); } catch (e) { return null; }
+    }
+    const ctx = audio.ctx;
+    try {
+      if (ctx.state === 'suspended') ctx.resume();
+      if (!audio.unlocked) {
+        const buf = ctx.createBuffer(1, 1, 22050);
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(ctx.destination);
+        src.start(0);
+        audio.unlocked = true;
+      }
+    } catch (e) { /* 忽略 */ }
+    return ctx;
+  }
+
+  function unlockAudio() {
+    getAudio();
+  }
+
+  function tone(ctx, freq, endFreq, type, start, dur, vol, attack) {
+    try {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, start);
+      if (endFreq) {
+        o.frequency.exponentialRampToValueAtTime(Math.max(1, endFreq), start + dur);
+      }
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.exponentialRampToValueAtTime(vol, start + (attack || 0.005));
+      g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      o.connect(g).connect(ctx.destination);
+      o.start(start);
+      o.stop(start + dur + 0.02);
+    } catch (e) { /* 忽略 */ }
+  }
+
+  function getNoise(ctx) {
+    if (!audio.noise) {
+      const len = Math.floor(ctx.sampleRate * 1.0);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      audio.noise = buf;
+    }
+    return audio.noise;
+  }
+
+  function playTap() {
+    const ctx = getAudio();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    tone(ctx, 880, 640, 'triangle', t, 0.055, 0.1);
+    tone(ctx, 1320, 1000, 'sine', t, 0.035, 0.045);
+  }
+
+  function playFlag() {
+    const ctx = getAudio();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    tone(ctx, 660, 880, 'square', t, 0.045, 0.055);
+    tone(ctx, 990, 1320, 'triangle', t + 0.03, 0.04, 0.04);
+  }
+
+  function playReveal() {
+    const ctx = getAudio();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    tone(ctx, 520, 760, 'sine', t, 0.06, 0.05);
+  }
+
+  function playExplosion() {
+    const ctx = getAudio();
+    if (!ctx) return;
+    try {
+      const t = ctx.currentTime;
+      const src = ctx.createBufferSource();
+      src.buffer = getNoise(ctx);
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(2600, t);
+      filter.frequency.exponentialRampToValueAtTime(180, t + 0.32);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.3, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.38);
+      src.connect(filter).connect(g).connect(ctx.destination);
+      src.start(t);
+      src.stop(t + 0.42);
+      tone(ctx, 150, 42, 'sine', t, 0.34, 0.32, 0.008);
+      tone(ctx, 1200, 300, 'triangle', t, 0.09, 0.1);
+    } catch (e) { /* 忽略 */ }
+  }
+
+  function playError() {
+    const ctx = getAudio();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    tone(ctx, 190, 120, 'sawtooth', t, 0.13, 0.06);
+    tone(ctx, 90, 70, 'sine', t, 0.12, 0.05);
+  }
+
+  function playHint() {
+    const ctx = getAudio();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    tone(ctx, 1318.5, null, 'sine', t, 0.12, 0.055);
+    tone(ctx, 1760, null, 'sine', t + 0.09, 0.12, 0.05);
+  }
+
+  function playWin() {
+    const ctx = getAudio();
+    if (!ctx) return;
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    const t = ctx.currentTime;
+    for (let i = 0; i < notes.length; i++) {
+      tone(ctx, notes[i], null, 'triangle', t + i * 0.09, 0.18, 0.1);
+    }
+  }
+
+  function playLose() {
+    const ctx = getAudio();
+    if (!ctx) return;
+    const notes = [392, 329.63, 261.63];
+    const t = ctx.currentTime;
+    for (let i = 0; i < notes.length; i++) {
+      tone(ctx, notes[i], null, 'sine', t + i * 0.14, 0.24, 0.085);
+    }
+  }
+
+  function vibrate(pattern) {
+    if (!navigator.vibrate) return;
+    try { navigator.vibrate(pattern); } catch (e) { /* 忽略 */ }
+  }
+
+  function syncSoundUi() {
+    if (!els.soundBtn) return;
+    els.soundBtn.textContent = S.soundOn ? '🔊' : '🔇';
+    els.soundBtn.classList.toggle('off', !S.soundOn);
+    els.soundBtn.setAttribute('aria-label', S.soundOn ? '关闭音效' : '开启音效');
+  }
+
+  function syncTimeLimitUi() {
+    if (els.timeLimitToggle) els.timeLimitToggle.checked = S.timeLimit;
+    if (els.timeLimitLabel) els.timeLimitLabel.textContent = S.timeLimit ? '限时' : '不限时';
+    const startToggle = els.overlay.querySelector('[data-setting="timeLimit"]');
+    if (startToggle) startToggle.checked = S.timeLimit;
+  }
+
+  function setTimeLimit(enabled) {
+    enabled = !!enabled;
+    const now = Date.now();
+    if (S.state === 'playing' && S.clockStarted && S.timeLimit && !enabled) {
+      S.remainMs = Math.max(0, S.endAt - now);
+    }
+    S.timeLimit = enabled;
+    if (enabled && S.clockStarted && (S.state === 'playing' || S.state === 'paused')) {
+      if (!(S.remainMs > 0)) S.remainMs = S.totalMs;
+      if (S.state === 'playing') S.endAt = Date.now() + S.remainMs;
+    }
+    saveSettings();
+    syncTimeLimitUi();
+    updateTimer();
+    updateHud();
+  }
+
+  function setSound(on) {
+    S.soundOn = !!on;
+    saveSettings();
+    syncSoundUi();
+    if (S.soundOn) {
+      getAudio();
+      playTap();
+    }
+  }
+
+  // ---------- 棋盘基础 ----------
+
+  function forEachNeighbor(idx, fn) {
+    const r = Math.floor(idx / S.cols);
+    const c = idx % S.cols;
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        if (!dr && !dc) continue;
+        const nr = r + dr;
+        const nc = c + dc;
+        if (nr >= 0 && nr < S.rows && nc >= 0 && nc < S.cols) fn(nr * S.cols + nc);
+      }
+    }
+  }
+
+  function makeCells() {
+    S.cells = [];
+    const total = S.rows * S.cols;
+    for (let i = 0; i < total; i++) {
+      S.cells.push({ idx: i, mine: false, revealed: false, flagged: false, adjacent: 0, btn: null, glyph: null });
+    }
+  }
+
+  function addHapticHit(btn) {
+    if (!USE_HAPTIC_SWITCH) return;
+    const label = document.createElement('label');
+    label.className = 'haptic-hit';
+    label.setAttribute('aria-hidden', 'true');
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.tabIndex = -1;
+    input.setAttribute('switch', '');
+    input.addEventListener('click', (e) => e.stopPropagation());
+    label.appendChild(input);
+    btn.appendChild(label);
+  }
+
+  function renderBoard() {
+    const board = els.board;
+    board.innerHTML = '';
+    board.style.gridTemplateColumns = 'repeat(' + S.cols + ', var(--cell))';
+    board.style.gridAutoRows = 'var(--cell)';
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < S.cells.length; i++) {
+      const c = S.cells[i];
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ms-cell';
+      const glyph = document.createElement('span');
+      glyph.className = 'glyph';
+      btn.appendChild(glyph);
+      btn._cell = c;
+      c.btn = btn;
+      c.glyph = glyph;
+      addHapticHit(btn);
+      cell.appendChild(btn);
+      frag.appendChild(cell);
+    }
+    board.appendChild(frag);
+    layoutBoard();
+    for (let i = 0; i < S.cells.length; i++) updateCellUi(i);
+  }
+
+  function layoutBoard() {
+    if (!S.cols || !S.rows || !els.board.firstChild) return;
+    const availW = els.wrap.clientWidth - 4;
+    const availH = els.wrap.clientHeight - 4;
+    if (availW <= 0 || availH <= 0) return;
+    const cell = Math.max(14, Math.min(64, Math.floor(Math.min(availW / S.cols, availH / S.rows))));
+    S.cell = cell;
+    els.board.style.setProperty('--cell', cell + 'px');
+  }
+
+  function updateCellUi(i) {
+    const c = S.cells[i];
+    if (!c || !c.btn) return;
+    const btn = c.btn;
+    btn.classList.toggle('open', c.revealed);
+    btn.classList.toggle('flag', !c.revealed && c.flagged);
+    btn.classList.remove('hint', 'mine', 'boom', 'wrong-flag');
+    for (let n = 1; n <= 8; n++) btn.classList.toggle('n' + n, c.revealed && !c.mine && c.adjacent === n);
+
+    if (c.revealed) {
+      if (c.mine) {
+        btn.classList.add('mine');
+        c.glyph.textContent = '💣';
+      } else {
+        c.glyph.textContent = c.adjacent > 0 ? String(c.adjacent) : '';
+      }
+    } else {
+      c.glyph.textContent = c.flagged ? '🚩' : '';
+    }
+
+    const row = Math.floor(i / S.cols) + 1;
+    const col = i % S.cols + 1;
+    let label = '第' + row + '行第' + col + '列，';
+    if (c.revealed) {
+      label += c.mine ? '地雷' : (c.adjacent > 0 ? '周围 ' + c.adjacent + ' 颗雷' : '空白');
+    } else if (c.flagged) {
+      label += '已插旗';
+    } else {
+      label += '未挖开';
+    }
+    btn.setAttribute('aria-label', label);
+  }
+
+  function placeMines(safeIdx) {
+    const cells = S.cells;
+    const sr = Math.floor(safeIdx / S.cols);
+    const sc = safeIdx % S.cols;
+    const safeSet = new Set();
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        const nr = sr + dr;
+        const nc = sc + dc;
+        if (nr >= 0 && nr < S.rows && nc >= 0 && nc < S.cols) safeSet.add(nr * S.cols + nc);
+      }
+    }
+    const candidates = [];
+    for (let i = 0; i < cells.length; i++) {
+      if (!safeSet.has(i)) candidates.push(i);
+    }
+    shuffleArr(candidates);
+    for (let k = 0; k < S.mineCount && k < candidates.length; k++) {
+      cells[candidates[k]].mine = true;
+    }
+    for (let i = 0; i < cells.length; i++) {
+      const c = cells[i];
+      if (c.mine) { c.adjacent = 0; continue; }
+      let count = 0;
+      forEachNeighbor(i, (ni) => { if (cells[ni].mine) count++; });
+      c.adjacent = count;
+    }
+    S.minesPlaced = true;
+  }
+
+  function addScore(amount) {
+    S.score += amount;
+    if (S.score > S.best.score) {
+      S.best.score = S.score;
+      S.hitNewRecord = true;
+      saveBest();
+    }
+  }
+
+  function popScore(cell, gain) {
+    if (!cell || !gain) return;
+    const r = Math.floor(cell.idx / S.cols);
+    const c = cell.idx % S.cols;
+    const br = els.board.getBoundingClientRect();
+    const wr = els.wrap.getBoundingClientRect();
+    const x = br.left - wr.left + (c + 0.5) * S.cell;
+    const y = br.top - wr.top + (r + 0.5) * S.cell;
+    const div = document.createElement('div');
+    div.className = 'score-pop';
+    div.textContent = '+' + formatScore(gain);
+    div.style.left = x + 'px';
+    div.style.top = y + 'px';
+    els.wrap.appendChild(div);
+    setTimeout(() => {
+      if (div.parentNode) div.parentNode.removeChild(div);
+    }, 800);
+  }
+
+  function clearHintHighlight() {
+    clearTimeout(S.hintTimerId);
+    S.hintTimerId = 0;
+    for (let i = 0; i < S.cells.length; i++) {
+      if (S.cells[i].btn) S.cells[i].btn.classList.remove('hint');
+    }
+  }
+
+  function startClockIfNeeded() {
+    if (S.clockStarted) return;
+    S.clockStarted = true;
+    if (S.timeLimit) S.endAt = Date.now() + S.remainMs;
+  }
+
+  function updateHud() {
+    els.level.textContent = String(S.level);
+    els.score.textContent = formatScore(S.score);
+    els.mines.textContent = String(S.mineCount - S.flags);
+    els.safe.textContent = String(S.safeLeft);
+    els.hintCount.textContent = String(S.hints);
+    const playing = S.state === 'playing';
+    els.hintBtn.disabled = !playing || S.hints <= 0;
+    els.flagBtn.disabled = !playing;
+    els.flagBtn.classList.toggle('active', S.flagMode);
+    els.flagBtn.setAttribute('aria-pressed', S.flagMode ? 'true' : 'false');
+    els.flagBtn.textContent = S.flagMode ? '插旗中' : '插旗';
+    els.pauseBtn.disabled = S.state !== 'playing' && S.state !== 'paused';
+  }
+
+  function updateTimer() {
+    els.timeBox.classList.toggle('unlimited', !S.timeLimit);
+    if (!S.timeLimit) {
+      els.timeText.textContent = '∞';
+      els.timeFill.style.transform = 'scaleX(1)';
+      els.timeBox.classList.remove('urgent');
+      return;
+    }
+    const ms = Math.max(0, S.remainMs);
+    els.timeText.textContent = formatClock(ms);
+    const pct = S.totalMs > 0 ? Math.max(0, Math.min(1, ms / S.totalMs)) : 0;
+    els.timeFill.style.transform = 'scaleX(' + pct + ')';
+    els.timeBox.classList.toggle('urgent', S.state === 'playing' && S.clockStarted && (pct < 0.25 || ms <= 10000));
+  }
+
+  function toast(message) {
+    els.toast.textContent = message;
+    els.toast.classList.add('show');
+    clearTimeout(S.toastTimerId);
+    S.toastTimerId = setTimeout(() => els.toast.classList.remove('show'), 1500);
+  }
+
+  // ---------- 挖开 / 插旗 ----------
+
+  function floodReveal(startIdx) {
+    const opened = [];
+    const stack = [startIdx];
+    while (stack.length) {
+      const i = stack.pop();
+      const c = S.cells[i];
+      if (!c || c.revealed || c.flagged || c.mine) continue;
+      c.revealed = true;
+      opened.push(i);
+      if (c.adjacent === 0) {
+        forEachNeighbor(i, (ni) => {
+          const n = S.cells[ni];
+          if (n && !n.revealed && !n.flagged && !n.mine) stack.push(ni);
+        });
+      }
+    }
+    for (let k = 0; k < opened.length; k++) updateCellUi(opened[k]);
+    return opened;
+  }
+
+  function revealCell(cell, isHint) {
+    if (S.state !== 'playing' || !cell) return;
+    if (cell.revealed) return;
+    if (cell.flagged && !isHint) return;
+    if (!S.minesPlaced) placeMines(cell.idx);
+    startClockIfNeeded();
+    if (cell.mine) {
+      endGame('mine', cell);
+      return;
+    }
+    const opened = floodReveal(cell.idx);
+    if (!opened.length) return;
+    S.safeLeft -= opened.length;
+    const gain = opened.length * (10 + S.level * 2);
+    addScore(gain);
+    updateHud();
+    if (!isHint) {
+      playReveal();
+      vibrate(6);
+    }
+    popScore(cell, gain);
+    if (S.safeLeft <= 0) {
+      levelClear();
+    }
+  }
+
+  function handleCellClick(cell) {
+    if (S.longPressFired) {
+      S.longPressFired = false;
+      clearTimeout(S.longPressTimerId);
+      return;
+    }
+    if (S.state !== 'playing' || !cell) return;
+    if (cell.revealed) return;
+    playTap();
+    if (S.flagMode) {
+      toggleFlag(cell);
+      return;
+    }
+    if (cell.flagged) {
+      playError();
+      toast('这块插着旗子，先取消旗子再挖');
+      return;
+    }
+    revealCell(cell, false);
+  }
+
+  function toggleFlag(cell) {
+    if (S.state !== 'playing' || !cell || cell.revealed) return;
+    if (cell.flagged) {
+      cell.flagged = false;
+      S.flags = Math.max(0, S.flags - 1);
+      playFlag();
+      vibrate(6);
+    } else {
+      if (S.flags >= S.mineCount) {
+        playError();
+        toast('旗子数量已经等于雷数');
+        return;
+      }
+      cell.flagged = true;
+      S.flags += 1;
+      playFlag();
+      vibrate(10);
+    }
+    updateCellUi(cell.idx);
+    updateHud();
+  }
+
+  function pickHintCell() {
+    const cells = S.cells;
+    if (!S.minesPlaced) {
+      let candidates = [];
+      for (let i = 0; i < cells.length; i++) {
+        if (!cells[i].revealed && !cells[i].flagged) candidates.push(i);
+      }
+      if (!candidates.length) {
+        for (let i = 0; i < cells.length; i++) {
+          if (!cells[i].revealed) candidates.push(i);
+        }
+      }
+      if (!candidates.length) return -1;
+      const center = Math.floor(S.rows / 2) * S.cols + Math.floor(S.cols / 2);
+      if (!cells[center].revealed && !cells[center].flagged) return center;
+      return candidates[rand(candidates.length)];
+    }
+    let safe = [];
+    for (let i = 0; i < cells.length; i++) {
+      if (!cells[i].revealed && !cells[i].mine) safe.push(cells[i]);
+    }
+    if (!safe.length) return -1;
+    let pool = safe.filter((c) => !c.flagged);
+    if (!pool.length) pool = safe;
+    const near = pool.filter((c) => {
+      let adjacentToOpen = false;
+      forEachNeighbor(c.idx, (ni) => {
+        if (S.cells[ni].revealed) adjacentToOpen = true;
+      });
+      return adjacentToOpen;
+    });
+    const finalPool = near.length ? near : pool;
+    return finalPool[rand(finalPool.length)].idx;
+  }
+
+  function useHint() {
+    if (S.state !== 'playing' || S.hints <= 0) return;
+    playTap();
+    clearHintHighlight();
+    const idx = pickHintCell();
+    if (idx < 0) {
+      toast('没有可以提示的格子了');
+      return;
+    }
+    const cell = S.cells[idx];
+    S.hints -= 1;
+    if (!S.minesPlaced) placeMines(idx);
+    if (cell.flagged) {
+      cell.flagged = false;
+      S.flags = Math.max(0, S.flags - 1);
+    }
+    startClockIfNeeded();
+    playHint();
+    vibrate(8);
+    revealCell(cell, true);
+    if (S.state === 'playing') {
+      if (cell.btn) {
+        cell.btn.classList.add('hint');
+        clearTimeout(S.hintTimerId);
+        S.hintTimerId = setTimeout(() => {
+          if (cell.btn) cell.btn.classList.remove('hint');
+        }, 1100);
+      }
+      updateHud();
+    } else {
+      updateHud();
+    }
+  }
+
+  // ---------- 计时与流程 ----------
+
+  function stopTimer() {
+    if (S.timerId) {
+      clearInterval(S.timerId);
+      S.timerId = 0;
+    }
+  }
+
+  function tick() {
+    if (S.state !== 'playing') return;
+    if (!S.timeLimit || !S.clockStarted) return;
+    const now = Date.now();
+    S.remainMs = Math.max(0, S.endAt - now);
+    if (S.remainMs <= 0) {
+      endGame('time');
+      return;
+    }
+    updateTimer();
+  }
+
+  function startLevel(level) {
+    stopTimer();
+    clearTimeout(S.hintTimerId);
+    clearTimeout(S.overlayTimerId);
+    S.hintTimerId = 0;
+    S.overlayTimerId = 0;
+    els.wrap.classList.remove('shake');
+    clearTimeout(S.longPressTimerId);
+    S.longPressFired = false;
+
+    S.level = level;
+    S.levelStartScore = S.score;
+    const cfg = levelConfig(level);
+    S.rows = cfg.rows;
+    S.cols = cfg.cols;
+    S.totalMs = cfg.seconds * 1000;
+    S.remainMs = S.totalMs;
+    S.mineCount = cfg.mines;
+    S.flags = 0;
+    S.minesPlaced = false;
+    S.safeLeft = cfg.safe;
+    S.flagMode = false;
+    S.hints = HINTS_PER_LEVEL;
+    S.clockStarted = false;
+    S.endAt = 0;
+    S.overReason = null;
+    S.runId += 1;
+
+    makeCells();
+    if (level > S.best.level) {
+      S.best.level = level;
+      saveBest();
+    }
+    renderBoard();
+
+    S.state = 'playing';
+    hideOverlay();
+    updateHud();
+    updateTimer();
+    S.timerId = setInterval(tick, 100);
+  }
+
+  function startRun(level, score) {
+    S.score = Math.max(0, score | 0);
+    S.hitNewRecord = false;
+    S.overReason = null;
+    startLevel(level);
+  }
+
+  function pauseGame() {
+    if (S.state !== 'playing') return;
+    if (S.timeLimit && S.clockStarted) {
+      S.remainMs = Math.max(0, S.endAt - Date.now());
+      if (S.remainMs <= 0) {
+        endGame('time');
+        return;
+      }
+    }
+    stopTimer();
+    clearHintHighlight();
+    S.state = 'paused';
+    updateHud();
+    updateTimer();
+    showPauseOverlay();
+  }
+
+  function resumeGame() {
+    if (S.state !== 'paused') return;
+    if (S.timeLimit && S.clockStarted && S.remainMs <= 0) {
+      endGame('time');
+      return;
+    }
+    hideOverlay();
+    S.state = 'playing';
+    if (S.timeLimit && S.clockStarted) S.endAt = Date.now() + S.remainMs;
+    stopTimer();
+    S.timerId = setInterval(tick, 100);
+    updateHud();
+    updateTimer();
+  }
+
+  function revealAllMines(boomCell) {
+    for (let i = 0; i < S.cells.length; i++) {
+      const c = S.cells[i];
+      if (!c.btn) continue;
+      if (c.mine) {
+        c.btn.classList.remove('flag', 'open', 'hint', 'wrong-flag', 'mine', 'boom');
+        c.btn.classList.add('mine');
+        c.glyph.textContent = '💣';
+        if (boomCell && c === boomCell) {
+          c.btn.classList.remove('mine');
+          c.btn.classList.add('boom');
+          c.glyph.textContent = '💥';
+        }
+      } else if (c.flagged && !c.revealed) {
+        c.btn.classList.remove('flag', 'hint');
+        c.btn.classList.add('wrong-flag');
+        c.glyph.textContent = '❌';
+      }
+    }
+  }
+
+  function endGame(reason, boomCell) {
+    if (S.state !== 'playing' && S.state !== 'paused') return;
+    stopTimer();
+    if (reason === 'mine') {
+      if (S.timeLimit && S.clockStarted) S.remainMs = Math.max(0, S.endAt - Date.now());
+    } else {
+      S.remainMs = 0;
+    }
+    S.state = 'over';
+    S.overReason = reason;
+    S.clockStarted = false;
+    S.flagMode = false;
+    clearHintHighlight();
+    if (S.minesPlaced) revealAllMines(boomCell);
+    if (reason === 'mine') {
+      playExplosion();
+      vibrate([80, 40, 120]);
+      els.wrap.classList.add('shake');
+      setTimeout(() => els.wrap.classList.remove('shake'), 420);
+    } else {
+      playLose();
+      vibrate([60, 40, 100]);
+    }
+    updateHud();
+    updateTimer();
+    const token = S.runId;
+    const delay = reason === 'mine' ? 850 : 450;
+    S.overlayTimerId = setTimeout(() => {
+      if (token === S.runId && S.state === 'over') showGameOverOverlay();
+    }, delay);
+  }
+
+  function levelClear() {
+    if (S.state !== 'playing') return;
+    stopTimer();
+    clearHintHighlight();
+    if (S.timeLimit && S.clockStarted) {
+      S.remainMs = Math.max(0, S.endAt - Date.now());
+    }
+    let bonus = 0;
+    if (S.timeLimit && S.clockStarted) {
+      bonus = Math.ceil(S.remainMs / 1000) * (5 + S.level);
+      addScore(bonus);
+    }
+    S.state = 'levelclear';
+    S.flagMode = false;
+    updateHud();
+    updateTimer();
+    playWin();
+    vibrate([40, 30, 80]);
+    showLevelClearOverlay(bonus);
+  }
+
+  // ---------- 弹层 ----------
+
+  function setOverlay(html) {
+    els.panel.innerHTML = html;
+    els.overlay.classList.add('show');
+  }
+
+  function hideOverlay() {
+    els.overlay.classList.remove('show');
+  }
+
+  function recordLine() {
+    if (S.best.score <= 0 && S.best.level <= 0) return '还没有记录，先来一局';
+    return '最高到达 第 ' + S.best.level + ' 关 · 最高分 ' + formatScore(S.best.score);
+  }
+
+  function showStartOverlay() {
+    const continueBtn = S.best.level > 1
+      ? '<button class="ghost" type="button" data-act="startBest">从第 ' + S.best.level + ' 关开始</button>'
+      : '';
+    setOverlay(
+      '<div class="kicker">随机 · 可限时 · 无限</div>' +
+      '<h1>无尽<span>扫雷</span></h1>' +
+      '<p class="lead">点开安全格，长按插旗；挖完所有安全格过关。第一下永远安全，越往后棋盘越大、雷越密。</p>' +
+      '<div class="feats">' +
+        '<div class="feat"><b>无限关卡</b><span>每关重新布雷，没有尽头</span></div>' +
+        '<div class="feat"><b>难度递增</b><span>最多 12 行 × 10 列、26% 雷区</span></div>' +
+        '<div class="feat"><b>限时可选</b><span>打开计时，或关掉慢慢想</span></div>' +
+        '<div class="feat"><b>首点安全</b><span>第一次挖开及周围 3×3 无雷</span></div>' +
+      '</div>' +
+      '<div class="mode-row">' +
+        '<div class="mode-copy"><b>限时模式</b><span>关闭后不限时，慢慢想</span></div>' +
+        '<label class="limit-control" aria-label="限时模式">' +
+          '<input type="checkbox" data-setting="timeLimit"' + (S.timeLimit ? ' checked' : '') + '>' +
+          '<span class="switch-track"><span class="switch-knob"></span></span>' +
+        '</label>' +
+      '</div>' +
+      '<button class="primary" type="button" data-act="start">开始挑战</button>' +
+      continueBtn +
+      '<p class="record">' + recordLine() + '</p>'
+    );
+  }
+
+  function showPauseOverlay() {
+    let title = '已暂停';
+    if (!S.timeLimit) title = '现在不限时';
+    else if (S.clockStarted) title = '时间已停止';
+    setOverlay(
+      '<div class="kicker">暂停</div>' +
+      '<h2>' + title + '</h2>' +
+      '<p>喘口气，回来继续。</p>' +
+      '<button class="primary" type="button" data-act="resume">继续</button>' +
+      '<button class="ghost" type="button" data-act="restart">重新开始</button>'
+    );
+  }
+
+  function showLevelClearOverlay(bonus) {
+    const nextCfg = levelConfig(S.level + 1);
+    const resultHtml = S.timeLimit
+      ? '<div><b>' + formatScore(S.score) + '</b><span>总分</span></div>' +
+        '<div><b>+' + formatScore(bonus) + '</b><span>时间奖励</span></div>' +
+        '<div><b>' + formatClock(S.remainMs) + '</b><span>剩余时间</span></div>'
+      : '<div><b>' + formatScore(S.score) + '</b><span>总分</span></div>' +
+        '<div><b>∞</b><span>不限时</span></div>';
+    const nextTime = S.timeLimit ? ' · ' + nextCfg.seconds + ' 秒' : '';
+    setOverlay(
+      '<div class="kicker">关卡通过</div>' +
+      '<h2>第 ' + S.level + ' 关 清雷成功</h2>' +
+      '<div class="result">' + resultHtml + '</div>' +
+      '<p class="next">下一关：' + nextCfg.rows + ' 行 × ' + nextCfg.cols + ' 列 · ' + nextCfg.mines + ' 颗雷' + nextTime + '</p>' +
+      '<button class="primary" type="button" data-act="next">进入第 ' + (S.level + 1) + ' 关</button>'
+    );
+  }
+
+  function showGameOverOverlay() {
+    const isMine = S.overReason === 'mine';
+    const retryBtn = S.level > 1
+      ? '<button class="ghost" type="button" data-act="retry">重试第 ' + S.level + ' 关</button>'
+      : '';
+    setOverlay(
+      '<div class="kicker">' + (isMine ? '踩到地雷' : '时间耗尽') + '</div>' +
+      '<h2>' + (isMine ? '第 ' + S.level + ' 关 踩雷了' : '止步第 ' + S.level + ' 关') + '</h2>' +
+      '<div class="bigscore">' + formatScore(S.score) + '<span>本局得分</span></div>' +
+      (S.hitNewRecord ? '<div class="badge">新纪录</div>' : '') +
+      '<p class="note">' + recordLine() + '</p>' +
+      '<button class="primary" type="button" data-act="start">再来一局</button>' +
+      retryBtn
+    );
+  }
+
+  // ---------- 绑定 ----------
+
+  function handleOverlayClick(e) {
+    const btn = e.target.closest ? e.target.closest('[data-act]') : null;
+    if (!btn) return;
+    playTap();
+    const act = btn.getAttribute('data-act');
+    if (act === 'start') {
+      startRun(1, 0);
+    } else if (act === 'startBest') {
+      startRun(Math.max(1, S.best.level), 0);
+    } else if (act === 'next') {
+      startLevel(S.level + 1);
+    } else if (act === 'resume') {
+      resumeGame();
+    } else if (act === 'restart') {
+      startRun(1, 0);
+    } else if (act === 'retry') {
+      startRun(S.level, S.levelStartScore);
+    }
+  }
+
+  function handleOverlayChange(e) {
+    const input = e.target;
+    if (!input || !input.matches) return;
+    if (input.matches('[data-setting="timeLimit"]')) {
+      setTimeLimit(input.checked);
+      if (S.soundOn) playTap();
+    }
+  }
+
+  function bindLongPress() {
+    let pressTimer = 0;
+    let pressIndex = -1;
+
+    function cancelPress() {
+      if (pressTimer) {
+        clearTimeout(pressTimer);
+        pressTimer = 0;
+      }
+      pressIndex = -1;
+      if (S.longPressFired) {
+        clearTimeout(S.longPressTimerId);
+        S.longPressTimerId = setTimeout(() => { S.longPressFired = false; }, 700);
+      }
+    }
+
+    els.board.addEventListener('pointerdown', (e) => {
+      if (S.state !== 'playing') return;
+      const btn = e.target.closest ? e.target.closest('.ms-cell') : null;
+      if (!btn || !btn._cell) return;
+      const cell = btn._cell;
+      if (e.pointerType === 'mouse' && e.button === 2) {
+        e.preventDefault();
+        if (!cell.revealed) toggleFlag(cell);
+        return;
+      }
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (cell.revealed) return;
+      if (pressTimer) clearTimeout(pressTimer);
+      pressIndex = cell.idx;
+      pressTimer = setTimeout(() => {
+        pressTimer = 0;
+        if (S.state !== 'playing' || pressIndex < 0) return;
+        const c = S.cells[pressIndex];
+        pressIndex = -1;
+        if (c && !c.revealed) {
+          S.longPressFired = true;
+          toggleFlag(c);
+        }
+      }, LONG_PRESS_MS);
+    });
+
+    els.board.addEventListener('pointerup', cancelPress);
+    els.board.addEventListener('pointercancel', cancelPress);
+    els.board.addEventListener('pointerleave', cancelPress);
+  }
+
+  function bindEvents() {
+    els.board.addEventListener('click', (e) => {
+      const btn = e.target.closest ? e.target.closest('.ms-cell') : null;
+      if (!btn || !btn._cell) return;
+      handleCellClick(btn._cell);
+    });
+    els.board.addEventListener('contextmenu', (e) => e.preventDefault());
+    bindLongPress();
+
+    els.overlay.addEventListener('click', handleOverlayClick);
+    els.overlay.addEventListener('change', handleOverlayChange);
+    els.hintBtn.addEventListener('click', useHint);
+    els.flagBtn.addEventListener('click', () => {
+      if (S.state !== 'playing') return;
+      S.flagMode = !S.flagMode;
+      playTap();
+      updateHud();
+      toast(S.flagMode ? '插旗模式：开' : '挖开模式');
+    });
+    els.soundBtn.addEventListener('click', () => setSound(!S.soundOn));
+    els.pauseBtn.addEventListener('click', () => {
+      playTap();
+      pauseGame();
+    });
+    els.timeLimitToggle.addEventListener('change', () => {
+      setTimeLimit(els.timeLimitToggle.checked);
+      if (S.soundOn) playTap();
+    });
+
+    document.addEventListener('pointerdown', unlockAudio, { passive: true });
+    document.addEventListener('click', unlockAudio, true);
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && S.state === 'playing') pauseGame();
+    });
+
+    window.addEventListener('resize', layoutBoard);
+    window.addEventListener('orientationchange', () => setTimeout(layoutBoard, 120));
+    if (window.ResizeObserver) {
+      const ro = new ResizeObserver(() => layoutBoard());
+      ro.observe(els.wrap);
+    }
+  }
+
+  function init() {
+    loadBest();
+    loadSettings();
+    bindEvents();
+    S.state = 'idle';
+    syncSoundUi();
+    updateHud();
+    updateTimer();
+    showStartOverlay();
+    syncTimeLimitUi();
+  }
+
+  // 调试 / 自动化测试入口：不影响界面
+  window.__ms = {
+    state: S,
+    levelConfig,
+    startRun,
+    startLevel,
+    useHint,
+    toggleFlag,
+    revealCell,
+    pickHintCell,
+    pauseGame,
+    resumeGame,
+    setTimeLimit,
+    setSound
+  };
+
+  init();
+})();
+</script>
+</body>
+</html>
